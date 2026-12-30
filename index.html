@@ -10,6 +10,9 @@ button[aria-pressed=true]{background:var(--sand);color:var(--ink)}button:focus-v
 button.go{background:var(--red);border-color:var(--red);color:#fff;font-size:1.4em}button:disabled{opacity:.4;cursor:default}
 #lobby{height:100%;display:flex;flex-direction:column;padding:2.5vh 3vw;gap:2vh}#lobby h1{font-size:3.6em}
 .row{display:flex;gap:.7em;align-items:center;flex-wrap:wrap}.row>span{opacity:.9;margin-right:.3em}.sp{flex:1}
+#setup{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;text-align:center;padding:3vh 4vw}#setup h1{font-size:4em}#setup h2{font-size:2.2em;color:var(--sand)}
+#picks{display:flex;gap:1.5vw;justify-content:center}#picks button{width:12.5em;padding:1em;font-size:1.15em}#picks button:hover{background:#ffffff18}
+.mini{display:grid;gap:.3em;height:7em;margin-bottom:.8em}.mini i{border-radius:.25em}
 #code{font-size:1.5em;font-weight:700}#warn{color:#ffd27a;font-weight:700}#phone{display:none;color:#ffd27a}
 #cards{flex:1;display:flex;gap:1.6vw;min-height:0;justify-content:center}
 .card{flex:1;max-width:30vw;background:var(--paper);color:var(--ink);border-radius:1em;overflow:hidden;display:flex;flex-direction:column;min-height:0}
@@ -39,7 +42,10 @@ button.go{background:var(--red);border-color:var(--red);color:#fff;font-size:1.4
 #over table{border-collapse:collapse;font-size:1.4em}#over td,#over th{padding:.3em .9em;text-align:right;font-variant-numeric:tabular-nums}#over th{font-size:.65em;opacity:.85}#over td:nth-child(2){text-align:left;font-weight:700}#over tr+tr td{border-top:1px solid #fff3}
 @media(max-width:700px){#phone{display:block}}
 </style></head><body>
-<section id="lobby">
+<section id="setup" hidden>
+  <h1>The Way Out</h1><h2>How many teams?</h2><div id="picks"></div><p>Each team gets its own window on this screen.</p>
+</section>
+<section id="lobby" hidden>
   <p id="phone">This is the TV screen. <a href="play.html" style="color:inherit">Joining on a phone? Tap here.</a></p>
   <div class="row"><h1>The Way Out</h1><div class="sp"></div><span id="code"></span><button id="full">Full screen</button><button class="go" id="start" disabled>Start the race</button></div>
   <div class="row" id="opts"></div><div id="cards"></div>

@@ -6,7 +6,7 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 const mem = (st, k, v) => { try { if (v === undefined) return JSON.parse(st().getItem(k)); st().setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
 const L = () => localStorage, SS = () => sessionStorage;
 const money = n => '$' + n.toLocaleString();
-let G, world, code, peer, online = false, lobKey = '', overDone = null;
+let picked = false, G, world, code, peer, online = false, lobKey = '', overDone = null;
 const conns = new Map();
 
 // ---------- sound ----------
@@ -131,7 +131,7 @@ function frame(ms) {
   hud(); map(now);
 }
 function loop() {
-  G.tick(); const lob = G.phase === 'lobby'; $('#lobby').hidden = !lob; $('#race').hidden = lob; if (lob) lobby();
+  G.tick(); const lob = G.phase === 'lobby'; $('#setup').hidden = !lob || picked; $('#lobby').hidden = !lob || !picked; $('#race').hidden = lob; if (lob) lobby();
   for (const id of conns.keys()) push(id);
 }
 
@@ -144,6 +144,12 @@ async function boot() {
   G.on(e => {
     (SND[e.kind] || (() => {}))(); $('#tick').textContent = e.text;
     if (e.team != null && e.kind !== 'fight') flash.set(e.team, { text: { right: 'Right!', cave: 'Cave-in!', wrong: 'Wrong turn!', free: 'Got away!', escape: 'Escaped!' }[e.kind], cls: e.kind === 'wrong' || e.kind === 'cave' ? 'bad' : 'good', until: Date.now() / 1000 + 2 });
+  });
+  picked = G.players.size > 0;        // after a refresh, go straight back to the lobby
+  [[2, '2 teams'], [3, '3 teams'], [4, '4 teams'], [0, 'Every player solo']].forEach(([m, label]) => {
+    const n = m || 8, [cols, rows] = grid(n), b = el('button'), box = el('div', 'mini'); box.style.gridTemplate = `repeat(${rows},1fr)/repeat(${cols},1fr)`;
+    for (let i = 0; i < n; i++) { const w = el('i'); w.style.background = TEAMS[i][1]; box.append(w); }
+    b.append(box, label); b.onclick = () => { audio(); G.setMode(m); picked = true; loop(); }; $('#picks').append(b);
   });
   world = new World($('#gl'));
   code = mem(SS, 'room') || newCode(); openRoom();
