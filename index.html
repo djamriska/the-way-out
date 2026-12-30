@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Way Out</title>
+<style>
+:root{--rock:#17383a;--rock2:#0f2829;--sand:#e8cf98;--paper:#fbf3df;--ink:#1d2b2a;--red:#d63a2d}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden}[hidden]{display:none!important}
+body{background:var(--rock);color:var(--paper);font:clamp(14px,1.3vw,26px)/1.35 system-ui,-apple-system,sans-serif}
+h1,h2,.disp{font-family:Rockwell,"Roboto Slab",Georgia,serif;line-height:1.1}
+button{font:inherit;font-weight:700;border:2px solid var(--sand);background:transparent;color:var(--paper);border-radius:.6em;padding:.45em 1em;cursor:pointer}
+button[aria-pressed=true]{background:var(--sand);color:var(--ink)}button:focus-visible{outline:4px solid #fff}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-size:1.4em}button:disabled{opacity:.4;cursor:default}
+#lobby{height:100%;display:flex;flex-direction:column;padding:2.5vh 3vw;gap:2vh}#lobby h1{font-size:3.6em}
+.row{display:flex;gap:.7em;align-items:center;flex-wrap:wrap}.row>span{opacity:.9;margin-right:.3em}.sp{flex:1}
+#code{font-size:1.5em;font-weight:700}#warn{color:#ffd27a;font-weight:700}#phone{display:none;color:#ffd27a}
+#cards{flex:1;display:flex;gap:1.6vw;min-height:0;justify-content:center}
+.card{flex:1;max-width:30vw;background:var(--paper);color:var(--ink);border-radius:1em;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.card h2{color:#fff;padding:.35em .6em;font-size:1.6em}.wide{max-width:60vw}.wide .names{justify-content:center}
+.qr{flex:1;min-height:0;padding:1em;display:flex;justify-content:center;align-items:center}.qr svg{height:100%;width:100%}
+.names{padding:0 .8em .9em;min-height:4.4em;font-weight:700;display:flex;gap:.4em;flex-wrap:wrap;align-content:flex-start}
+.chip{border:0;border-radius:.6em;padding:.25em .7em;color:#fff;font-size:.95em;text-align:left;line-height:1.2}.chip span{display:block;font-weight:500;font-size:.85em}
+#race{height:100%;display:flex;flex-direction:column;background:var(--rock2)}
+#stage{flex:1;min-height:0;position:relative}#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;inset:0;display:grid}
+.v{position:relative;border:.22em solid var(--c);overflow:hidden;min-width:0}
+.top{display:flex;align-items:baseline;gap:.8em;position:absolute;top:0;left:0;right:0;padding:.3em .7em;background:var(--c);color:#fff;font-size:1.15em;font-weight:700}
+.top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.top .m{font-variant-numeric:tabular-nums;font-size:1.25em}
+.hp{position:absolute;top:3.4em;left:20%;right:20%;height:1em;background:#000a;border:2px solid #fff}.hp i{display:block;height:100%;background:var(--red);transition:width .15s}
+.msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:3.4em;font-weight:700;color:#fff;text-shadow:0 .06em 0 #000,0 0 .3em #000}
+.msg.bad{color:#ff7a66}.msg.good{color:#ffe07a}
+.q{position:absolute;left:0;right:0;bottom:0;background:#0c1415e6;padding:.7em 1em .9em}.q small{font-weight:700;color:var(--sand);font-size:.95em}.q p{font-size:1.65em;text-wrap:balance}
+.tm{height:.4em;background:#fff3;margin-top:.5em}.tm i{display:block;height:100%;background:var(--sand)}
+.small .msg{font-size:2em}.small .q{padding:.4em .6em}.small .q p{font-size:1.05em}.small .top{font-size:.95em}.small .hp{top:2.8em}
+#band{height:23vh;display:grid;grid-template-columns:1fr auto 1fr;gap:1.5vw;padding:1vh 1.5vw;align-items:center}
+#map{height:21vh;width:42vh}#band h1{font-size:1.7em}#tick{font-size:1.15em;font-weight:700;margin-top:.4em;min-height:2.7em}
+#coll{font-size:1.5em;font-weight:700;background:var(--red);padding:.1em .5em;border-radius:.3em;display:inline-block;font-variant-numeric:tabular-nums}
+#stand{display:grid;grid-template-columns:1fr;gap:.1em .9em;font-size:1.1em}#stand:has(div:nth-child(5)){grid-template-columns:1fr 1fr;font-size:.95em}#stand div{display:flex;justify-content:space-between;gap:.6em;font-variant-numeric:tabular-nums}
+.right{display:flex;flex-direction:column;gap:.5em}.right .row{justify-content:flex-end}.right button{font-size:.75em;opacity:.8}
+.dot{display:inline-block;width:.75em;height:.75em;border-radius:50%;margin-right:.45em;border:2px solid #fff}
+#over{position:absolute;inset:0;background:#0f2829e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh}#over h1{font-size:4em}
+#over table{border-collapse:collapse;font-size:1.4em}#over td,#over th{padding:.3em .9em;text-align:right;font-variant-numeric:tabular-nums}#over th{font-size:.65em;opacity:.85}#over td:nth-child(2){text-align:left;font-weight:700}#over tr+tr td{border-top:1px solid #fff3}
+@media(max-width:700px){#phone{display:block}}
+</style></head><body>
+<section id="lobby">
+  <p id="phone">This is the TV screen. <a href="play.html" style="color:inherit">Joining on a phone? Tap here.</a></p>
+  <div class="row"><h1>The Way Out</h1><div class="sp"></div><span id="code"></span><button id="full">Full screen</button><button class="go" id="start" disabled>Start the race</button></div>
+  <div class="row" id="opts"></div><div id="cards"></div>
+  <div class="row"><span id="addr"></span><span id="warn" role="alert"></span></div>
+</section>
+<section id="race" hidden>
+  <div id="stage"><canvas id="gl"></canvas><div id="hud"></div>
+    <div id="over" hidden><h1 id="wn"></h1><table id="tb"></table><div class="row"><button class="go" id="again">Race again</button><button id="back">Change teams or subjects</button></div></div></div>
+  <div id="band"><div><h1>The Way Out</h1><p id="tick" role="status"></p><span id="coll" class="disp" hidden></span></div><canvas id="map"></canvas><div class="right"><div id="stand"></div><div class="row"><button id="quit">End race</button></div></div></div>
+</section>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script><script type="module" src="js/tv.js"></script>
+</body></html>
