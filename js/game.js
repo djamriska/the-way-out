@@ -5,8 +5,9 @@ export const SETTINGS = {
   rightPays: 100,
   questionSeconds: 20,             // run out of time and the tunnel ahead caves in
   banditSteals: [150, 250, 350],   // 1st wrong answer in a row, 2nd, 3rd and up
-  banditHealth: [10, 13, 16],      // correct taps needed PER PLAYER
-  quickWinSeconds: 10,             // win this fast to get half the money back
+  banditHealth: [12, 16, 20],      // correct taps needed in total
+  hitsPerTurn: 4, turnSeconds: 5,  // in a fight, control passes on after this many hits or seconds
+  quickWinSeconds: 12,             // win this fast to get half the money back
   fightMaxSeconds: 30,
   escapeBonus: [300, 200, 100, 50],
   collapseSeconds: 90,             // time left once the first team escapes
@@ -166,7 +167,7 @@ export class Game {
     this.maze = makeMaze(this.length);
     this.collapse = null; this.finish = []; this.teams = new Map(); this.phase = 'race';
     for (const t of live) {
-      this.teams.set(t, { money: SETTINGS.startMoney, at: 0, wrong: 0, turn: rnd(8), right: 0, asked: 0, robbed: 0, leader: null, n: 0, bag: [], hits: 0, paid: 0, caves: 0 });
+      this.teams.set(t, { money: SETTINGS.startMoney, at: 0, wrong: 0, last: null, right: 0, asked: 0, robbed: 0, leader: null, n: 0, bag: [], hits: 0, paid: 0, caves: 0 });
       this.walk(t, this.maze.sol.slice(0, this.maze.junctions[0].i + 1), 'ask', clock() + 3);
     }
     this.event('start', 'Find the way out!');
@@ -191,13 +192,23 @@ export class Game {
     const opts = shuffle([q.right, ...q.wrong]);
     return { cat, q: q.q, opts, right: opts.indexOf(q.right) };
   }
+  // One player has control at a time. Turns go round the team in the order people joined, skipping sleeping phones.
+  nextUp(t) {
+    const T = this.teams.get(t), all = this.members(t), act = this.members(t, true), ok = act.length ? act : all, i = all.indexOf(T.last);
+    for (let k = 1; k <= all.length; k++) { const id = all[(i + k) % all.length]; if (ok.includes(id)) return id; }
+    return null;
+  }
+  pass(t) {
+    const T = this.teams.get(t); T.leader = T.last = this.nextUp(t);
+    if (T.state === 'fight') { T.d.left = SETTINGS.hitsPerTurn; T.d.passAt = clock() + SETTINGS.turnSeconds; }
+  }
   ask(t) {
-    const T = this.teams.get(t), act = this.members(t, true), m = act.length ? act : this.members(t);
-    T.turn++; T.leader = m[T.turn % m.length] ?? null;
+    const T = this.teams.get(t);
     // Every locked subject on the team comes up once before any repeats.
     if (!T.bag.length) T.bag = shuffle(this.members(t).flatMap(id => this.players.get(id).subjects.map(s => ({ s, by: id }))));
     const pick = T.bag.pop() || { s: this.cats[rnd(this.cats.length)] };
     this.set(t, 'question', SETTINGS.questionSeconds, { q: this.drawQuestion(pick.s), by: this.players.get(pick.by)?.name || '', picks: new Map() });
+    this.pass(t);
   }
   answer(t, choice) {
     const T = this.teams.get(t), q = T.d.q, ok = choice === q.right, name = this.teamName(t);
@@ -231,8 +242,9 @@ export class Game {
   fight(t) {
     const T = this.teams.get(t), lvl = Math.min(T.wrong, 3) - 1, stolen = Math.min(T.money, SETTINGS.banditSteals[lvl]);
     T.money -= stolen; T.robbed += stolen;
-    const hp = SETTINGS.banditHealth[lvl] * Math.max(1, this.members(t, true).length);
-    this.set(t, 'fight', SETTINGS.fightMaxSeconds, { lvl: lvl + 1, stolen, hp, max: hp });
+    const hp = SETTINGS.banditHealth[lvl];
+    this.set(t, 'fight', SETTINGS.fightMaxSeconds, { lvl: lvl + 1, stolen, hp, max: hp, quick: SETTINGS.quickWinSeconds });
+    this.pass(t);
     this.event('fight', `Bandits rob ${this.teamName(t)} of $${stolen}!`, t);
   }
   fightOver(t) {
@@ -265,9 +277,9 @@ export class Game {
     const now = clock();
     if (this.collapse && now >= this.collapse) return this.end();
     for (const [t, T] of this.teams) {
-      if (T.state === 'question') {              // the captain's phone dropped off: hand over
+      if (T.state === 'question' || T.state === 'fight') {   // that phone dropped off, or their go in the fight is over
         const m = this.members(t, true);
-        if (m.length && !m.includes(T.leader)) T.leader = m[0];
+        if (m.length && !m.includes(T.leader) || T.state === 'fight' && now >= T.d.passAt) this.pass(t);
       }
       if (now < T.until || this.phase !== 'race') continue;
       if (T.state === 'walk') this[T.d.then](t);
@@ -287,12 +299,13 @@ export class Game {
     if (a.type === 'start' && this.isHost(pid)) return void this.start();
     const T = this.teams.get(p.team), v = a.v;
     if (this.phase !== 'race' || !T || a.n !== T.n || !Number.isInteger(v)) return;
+    if (pid !== T.leader) return;                // not your turn
     if (T.state === 'question' && v >= 0 && v < 4) {
-      if (a.type === 'pick') T.d.picks.set(pid, v);
-      else if (a.type === 'lock' && pid === T.leader) this.answer(p.team, v);
+      if (a.type === 'pick') T.d.picks = new Map([[pid, v]]);
+      else if (a.type === 'lock') this.answer(p.team, v);
     } else if (T.state === 'fight' && a.type === 'hit' && v > 0) {
-      T.d.hp -= Math.min(v, 6); T.hits++;
-      if (T.d.hp <= 0) this.fightOver(p.team);
+      const h = Math.min(v, T.d.left); T.d.hp -= h; T.d.left -= h; T.hits++;
+      if (T.d.hp <= 0) this.fightOver(p.team); else if (T.d.left <= 0) this.pass(p.team);
     }
   }
   isHost(pid) { return this.players.keys().next().value === pid; }
@@ -309,10 +322,10 @@ export class Game {
     if (!T) return out;
     Object.assign(out, { n: T.n, state: T.state, until: T.until, since: T.since, money: T.money, at: T.at, total: this.maze.junctions.length,
       lead: T.leader === pid, leader: this.players.get(T.leader)?.name || '' });
-    const d = T.d;
+    const d = T.d, up = this.nextUp(t); out.up = up === pid; out.next = this.players.get(up)?.name || '';
     if (T.state === 'question') out.d = { cat: d.q.cat, by: d.by, q: d.q.q, opts: d.q.opts,
       picks: [...d.picks].filter(([id]) => id !== pid && this.players.has(id)).map(([id, v]) => [this.players.get(id).name, v]) };
-    else out.d = T.state === 'fight' ? { ...d, hp: Math.max(0, d.hp) } : d;
+    else out.d = T.state === 'fight' ? { lvl: d.lvl, stolen: d.stolen, max: d.max, quick: d.quick, hp: Math.max(0, d.hp) } : d;
     if (this.phase === 'over') { const r = this.ranking(); Object.assign(out, { rank: r.indexOf(t) + 1, of: r.length, winner: this.teamName(r[0]) }); }
     return out;
   }

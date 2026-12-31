@@ -14,6 +14,7 @@ Don't use `localhost` or a Tailscale address: guests' phones can't open those.
 
 ## Playing
 Open the page on the TV computer. Phones scan their team's code. Each player locks a subject. Press Start.
+Players take turns: one person has control for each question, then the next person. In a fight, control passes on every few hits.
 Keep the game tab in front on the TV computer, because the race runs inside that tab.
 
 ## Changing things

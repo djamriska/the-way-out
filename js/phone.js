@@ -44,10 +44,10 @@ function render(){
   if(S.phase==='lobby'||S.state==null){
     const k=JSON.stringify(['lob',S.phase,S.mates,y,S.mine,S.taken,S.slots]);if(k!==key){key=k;lobbyView()}return}
   if(S.phase==='over'){const k='over'+S.n;if(k!==key){key=k;overView()}return}
-  const k=S.state==='fight'?'f'+S.n:JSON.stringify([S.n,S.state,S.lead,S.leader,S.d]);
+  const k=S.state==='fight'?'f'+S.n+'|'+S.lead+S.leader+S.up:JSON.stringify([S.n,S.state,S.lead,S.leader,S.up,S.next,S.d]);
   if(S.state==='fight'&&k===key){$('#hp i').style.width=100*S.d.hp/S.d.max+'%';return}
   if(k===key)return;
-  const fresh=!key.startsWith('['+S.n+',')&&key!=='f'+S.n; key=k;
+  const fresh=!key.startsWith('['+S.n+',')&&!key.startsWith('f'+S.n+'|'); key=k;
   m.innerHTML='';m.className='';
   ({walk,question,reveal,fight,out}[S.state]||(()=>{}))(fresh);
   if(fresh)scrollTo(0,0);
@@ -85,20 +85,21 @@ function walk(){
   m.className='mid';const d=S.d;
   if(d.won){add(el('div','big good','You got away!'));add(el('p','',d.back?'Fast work. You grabbed back $'+d.back+'.':'Too slow to get any money back.'));}
   else if(d.cave)add(el('div','big danger','Go back!'),el('p','','Run to the last intersection and try again.'));
-  else if(d.then==='fight')add(el('div','big danger','Something is moving down there...'),el('p','','Get your thumbs ready. The whole team fights.'));
+  else if(d.then==='fight')add(el('div','big danger','Something is moving down there...'),el('p','',S.up?'You fight first. Get your thumbs ready.':S.next+' fights first, then pass it on.'));
   else if(d.then==='escape')add(el('div','big good','Daylight!'),el('p','','Run for it!'));
-  else add(el('h1','','Running!'),el('p','note','Watch the TV.'));
+  else add(el('h1','',S.up?"You're up next":'Running!'),el('p','note',S.up?'The next question is yours.':S.next+' answers the next question.'));
 }
 function question(fresh){
   if(pickN!==S.n){pickN=S.n;pick=null}
   const d=S.d,n=S.n,solo=!S.mates.length;
+  if(!solo)add(el('h1',S.lead?'good':'',S.lead?'Your turn':S.leader+"'s turn"));
   add(el('p','tag',d.cat+(solo||!d.by?'':' ('+(d.by===S.you.name?'your':d.by+"'s")+' subject)')),el('h2','',d.q));if(S.lead&&fresh)buzz(60);
-  const bs=d.opts.map((o,i)=>{const b=el('button','opt'+(pick===i?' sel':''));b.append(el('span','',o),el('span','who',d.picks.filter(p=>p[1]===i).map(p=>p[0]).join(', ')));
+  const bs=d.opts.map((o,i)=>{const b=el('button','opt'+(pick===i?' sel':''));b.append(el('span','',o),el('span','who',d.picks.filter(p=>p[1]===i).map(p=>p[0]).join(', ')));b.disabled=!S.lead;if(!S.lead)b.style.opacity=.85;
     b.onclick=()=>{pick=i;bs.forEach((c,j)=>c.classList.toggle('sel',j===i));if(lk)lk.disabled=false;act('pick',i,n)};add(b);return b});
   let lk=null;
   if(S.lead){lk=btn('Lock it in','go',()=>{if(pick!==null)act('lock',pick,n)});lk.disabled=pick===null;add(lk);
-    if(!solo)add(el('p','note','Lock it in before time runs out or the tunnel caves in. Names show your teammates\' picks.'))}
-  else add(el('p','note','Tap what you think. '+S.leader+' has to lock it in before the roof comes down.'));
+    if(!solo)add(el('p','note','Ask your team, then lock it in before the tunnel caves in.'))}
+  else add(el('p','note','Help out loud. Only '+S.leader+' can answer.'+(S.up?" You're next.":'')));
 }
 function reveal(){
   const d=S.d,none=d.choice<0;
@@ -107,9 +108,9 @@ function reveal(){
   buzz(d.ok?40:none?[300,80,300,80,400]:[80,60,160]);
 }
 const DIR=[['u','▲','Up'],['l','◀','Left'],['d','▼','Down'],['r','▶','Right']];
-let hits=0;
-function fight(){
-  const n=S.n,d=S.d;let cur=-1,stun=false;hits=0;
+let hits=0,bout=0;
+function fight(fresh){
+  const n=S.n,d=S.d,my=++bout,solo=!S.mates.length;let cur=-1,stun=false;hits=0;
   const names=['A bandit','A bandit gang','The bandit boss'];
   add(el('h1','danger',names[d.lvl-1]+(d.stolen?' stole $'+d.stolen+'!':' attacks!')));
   const hp=el('div');hp.id='hp';const i=el('i');i.style.width=100*d.hp/d.max+'%';hp.append(i);
@@ -118,9 +119,11 @@ function fight(){
   DIR.forEach(([c,s,l],x)=>{const b=el('button',c,s);b.setAttribute('aria-label',l);
     b.onpointerdown=e=>{e.preventDefault();if(stun)return;
       if(x===cur){hits++;buzz(15);next()}else{stun=true;buzz(90);cue.className='stun';cue.textContent='Missed!';setTimeout(()=>{stun=false;next()},600)}};pad.append(b)});
-  add(hp,el('p','','Hit the matching arrow, fast. Win in 10 seconds to grab back half.'),cue,pad);next();buzz([60,40,60]);
-  const iv=setInterval(()=>{if(!S||S.n!==n||S.state!=='fight'){clearInterval(iv);return}
-    if(hits){const h=Math.min(hits,6);hits-=h;act('hit',h,n)}},220);
+  if(!S.lead){add(hp,el('h1','',S.leader+' is fighting'),el('p','',S.up?"Get ready, you're next!":'Wait for your turn.'));if(fresh)buzz(60);return}
+  if(!solo)add(el('h1','good','Your turn!'));
+  add(hp,el('p','','Hit the matching arrow, fast. Win in '+d.quick+' seconds to grab back half.'),cue,pad);next();buzz([60,40,60]);
+  const iv=setInterval(()=>{if(my!==bout||!S||S.n!==n||S.state!=='fight'||!S.lead){clearInterval(iv);return}
+    if(hits){const h=Math.min(hits,6);hits-=h;act('hit',h,n)}},120);
 }
 function out(){m.className='mid';buzz([60,40,60,40,200]);const p=S.d.place;
   add(el('div','big good','You escaped!'),el('p','',(p===1?'First out':'Out in place '+p)+', and that\'s worth $'+S.d.bonus+'.'),el('p','note','Heckle everyone still in there.'))}
@@ -133,7 +136,7 @@ function overView(){m.innerHTML='';m.className='mid';
 function bar(){
   const b=$('#bar'),i=$('#bar i');let f=0;
   if(S&&S.phase==='race'&&S.you&&['question','fight'].includes(S.state)){
-    const now=Date.now()/1000+off,end=S.state==='fight'?S.since+10:S.until;f=Math.max(0,Math.min(1,(end-now)/(end-S.since)))}
+    const now=Date.now()/1000+off,end=S.state==='fight'?S.since+S.d.quick:S.until;f=Math.max(0,Math.min(1,(end-now)/(end-S.since)))}
   i.style.width=f*100+'%';b.classList.toggle('low',f<.3);requestAnimationFrame(bar)}
 bar();if(code){connect();waitView()}else codeView();
 

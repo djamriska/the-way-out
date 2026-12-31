@@ -92,13 +92,13 @@ function hud() {
     q('.top b').textContent = G.teamName(t); q('.m').textContent = money(T.money); q('.n').textContent = Math.min(T.at + (T.state === 'question' ? 1 : 0), N) + '/' + N;
     const fight = T.state === 'fight'; q('.hp').hidden = !fight; if (fight) q('.hp i').style.width = Math.max(0, 100 * T.d.hp / T.d.max) + '%';
     const f = flash.get(t); let m = f && now < f.until ? f.text : '', cls = f?.cls || '';
-    if (fight) { m = now - T.since < 1.6 ? 'Robbed of $' + T.d.stolen + '!' : 'Fight!'; cls = 'bad'; }
+    if (fight) { m = now - T.since < 1.6 ? 'Robbed of $' + T.d.stolen + '!' : G.members(t).length > 1 ? (G.players.get(T.leader)?.name || 'Somebody') + ', fight!' : 'Fight!'; cls = 'bad'; }
     if (T.state === 'out') { m = 'Escaped!'; cls = 'good'; } if (T.state === 'trapped') { m = 'Trapped!'; cls = 'bad'; }
     if (now < T.move.t0 && !T.d.won && G.phase === 'race') { m = Math.ceil(T.move.t0 - now) + ''; cls = ''; }
     q('.msg').textContent = m; q('.msg').className = 'msg disp ' + cls;
     const asking = T.state === 'question' || T.state === 'reveal'; q('.q').hidden = !asking;
     if (asking) {
-      q('.q small').textContent = T.state === 'question' ? T.d.q.cat + '  |  ' + (G.players.get(T.leader)?.name || '') + ' answers' : T.d.cave ? 'Too slow. It was' : 'The answer';
+      q('.q small').textContent = T.state === 'question' ? (G.players.get(T.leader)?.name || '') + "'s turn  |  " + T.d.q.cat : T.d.cave ? 'Too slow. It was' : 'The answer';
       q('.q p').textContent = T.state === 'question' ? T.d.q.q : T.d.q.opts[T.d.q.right];
       q('.tm i').style.width = T.state === 'question' ? Math.max(0, 100 * (T.until - now) / (T.until - T.since)) + '%' : 0;
     }
